@@ -20,14 +20,16 @@ import { vertexAI } from '@genkit-ai/vertexai';
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  // ...
-  projectId: 'REPLACE_WITH_YOUR_PROJECT_ID',
-  // ...
+  apiKey: "AIzaSyCYPEMp6KJYET6kEPXDugA7wXJFMmGW8_U",
+  authDomain: "today-9af74.firebaseapp.com",
+  projectId: "today-9af74",
+  storageBucket: "today-9af74.firebasestorage.app",
+  messagingSenderId: "835331840717",
+  appId: "1:835331840717:web:4b6144b3558814f6cca784"
 };
 
 export const getProjectId = () => firebaseConfig.projectId;
 
-enableFirebaseTelemetry({ projectId: getProjectId() });
 
 export const ai = genkit({
   plugins: [
@@ -37,3 +39,5 @@ export const ai = genkit({
     }),
   ],
 });
+
+enableFirebaseTelemetry({ projectId: getProjectId() });

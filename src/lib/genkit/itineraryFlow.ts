@@ -48,6 +48,14 @@ export const ItineraryGeneratorPromptInput = ai.defineSchema(
 const generateItinerary = async (request: string, place: Place) => {
   const activities = await getActivitiesForDestination(place.ref);
 
+  console.log('generateItinerary called with:', {
+    request,
+    placeName: place.name,
+    placeDescription: place.knownFor,
+    activitiesCount: activities.length,
+    placeRef: place.ref
+  });
+
   const itineraryGenerator = await ai.prompt<
     typeof ItineraryGeneratorPromptInput,
     typeof Destination,
@@ -77,34 +85,34 @@ export const itineraryFlow = ai.defineFlow(
   },
 
   async (tripDetails) => {
-    const imgDescription = '';
-    // TODO: 2. Replace the line above with this:
-    // const imgDescription = await ai.run('imgDescription', async () => {
-    //   if (!tripDetails.imageUrls?.length) {
-    //     return '';
-    //   }
-    //   console.log('Generating image description...');
-    //   const images = tripDetails.imageUrls.map((url) => ({
-    //     media: { url },
-    //   }));
-    //   const response = await ai.generate({
-    //     model: 'vertexai/gemini-2.5-flash',
-    //     prompt: [
-    //       {
-    //         text: `Describe these image(s) in a detailed paragraph as though it was a tourist destination.
-    // Do not give the name of the location, only give a description of what you see in the image and what you think a tourist would like it described as in a dream vacation.`,
-    //       },
-    //       ...images,
-    //     ],
-    //   });
-    //   console.log('Image description generated:', response.text);
-    //   return response.text;
-    // });
+    const imgDescription = await ai.run('imgDescription', async () => {
+      if (!tripDetails.imageUrls?.length) {
+        return '';
+      }
+      console.log('Generating image description for', tripDetails.imageUrls.length, 'images...');
+      
+      try {
+        // Use the imgDescription prompt
+        const imgDescriptionPrompt = await ai.prompt('imgDescription');
+        
+        const response = await imgDescriptionPrompt({
+          imageUrls: tripDetails.imageUrls,
+        });
+        
+        console.log('Image description generated successfully:', response.output);
+        return response.output || '';
+      } catch (error) {
+        console.error('Error generating image description:', error);
+        console.log('Falling back to text-only processing...');
+        return ''; // Graceful fallback - continue without image description
+      }
+    });
 
     const places = await ai.run(
       'Retrieve matching places',
       { imgDescription, request: tripDetails.request },
       async () => {
+        console.log('Querying with:', `${tripDetails.request}\n${imgDescription}`);
         const docs = await ai.retrieve({
           retriever: placesRetriever,
           query: `${tripDetails.request}\n${imgDescription}`,
@@ -112,8 +120,10 @@ export const itineraryFlow = ai.defineFlow(
             limit: 3,
           },
         });
-        return docs.map((doc) => {
+        console.log('Retrieved docs count:', docs.length);
+        return docs.map((doc, index) => {
           const data = doc.toJSON();
+          console.log(`Doc ${index}:`, { content: data.content, metadata: data.metadata });
           const place: Place = {
             continent: '',
             country: '',
@@ -128,6 +138,7 @@ export const itineraryFlow = ai.defineFlow(
             place.knownFor = data.content[0].text;
           }
           delete place.embedding;
+          console.log(`Processed place ${index}:`, place);
           return place;
         });
       },

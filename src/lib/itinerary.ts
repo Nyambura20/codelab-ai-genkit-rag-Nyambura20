@@ -17,7 +17,6 @@
 'use server';
 
 import { ItineraryFlowOutput } from './genkit/types';
-import { itineraryFlow } from './genkit/itineraryFlow';
 
 export async function generateItinerary(
   previousState: null | undefined | ItineraryFlowOutput,
@@ -32,6 +31,9 @@ export async function generateItinerary(
   const imageUrls = await Promise.all(
     images.filter((i) => i.size > 0).map(fileToDataURL),
   );
+
+  // Dynamic import to prevent server-only modules from being bundled into client code
+  const { itineraryFlow } = await import('./genkit/itineraryFlow');
 
   return await itineraryFlow({
     request: request.toString(),
